@@ -11,21 +11,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get uploaded file names
+      - name: Get new file names
         id: files
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
           if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            list=$(git -c core.quotepath=false diff --name-only --diff-filter=AMR "$BEFORE" "$AFTER")
+            list=$(git -c core.quotepath=false diff -M --name-only --diff-filter=A "$BEFORE" "$AFTER")
           else
-            list=$(git -c core.quotepath=false show --pretty= --name-only --diff-filter=AMR "$AFTER")
+            list=$(git -c core.quotepath=false show -M --pretty= --name-only --diff-filter=A "$AFTER")
           fi
           names=$(echo "$list" | sed 's|.*/||' | awk 'NR>1{printf ", "}{printf "%s",$0}')
-          echo "names=${names:-No new files}" >> "$GITHUB_OUTPUT"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
 
       - name: Send confirmation email
+        if: steps.files.outputs.names != ''
         uses: dawidd6/action-send-mail@v18
         with:
           server_address: smtp.gmail.com
@@ -39,7 +40,7 @@ jobs:
           body: |
             Hi ${{ vars.USER_NAME || 'Bilal Azhar' }},
 
-            Your file "${{ steps.files.outputs.names }}" has been uploaded successfully.
+            Your new task "${{ steps.files.outputs.names }}" of "Image Processing Technology" has been uploaded successfully.
 
             Repository: ${{ github.repository }}
             Commit message: ${{ github.event.head_commit.message }}
