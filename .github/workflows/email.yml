@@ -1,5 +1,4 @@
-name: Upload confirmation
-
+name: IPT Task confirmation
 on: push
 
 jobs:
