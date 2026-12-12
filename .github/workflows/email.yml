@@ -1,0 +1,46 @@
+name: Upload confirmation
+
+on: push
+
+jobs:
+  send-email:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Get uploaded file names
+        id: files
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            list=$(git -c core.quotepath=false diff --name-only --diff-filter=AMR "$BEFORE" "$AFTER")
+          else
+            list=$(git -c core.quotepath=false show --pretty= --name-only --diff-filter=AMR "$AFTER")
+          fi
+          names=$(echo "$list" | sed 's|.*/||' | awk 'NR>1{printf ", "}{printf "%s",$0}')
+          echo "names=${names:-No new files}" >> "$GITHUB_OUTPUT"
+
+      - name: Send confirmation email
+        uses: dawidd6/action-send-mail@v18
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          from: ${{ vars.SENDER_NAME || 'Muhammad Bilal Khan' }} <${{ secrets.MAIL_USERNAME }}>
+          to: ${{ secrets.MAIL_USERNAME }}
+          subject: "${{ steps.files.outputs.names }} uploaded by ${{ vars.USER_NAME || 'Bilal' }}"
+          body: |
+            Hi ${{ vars.USER_NAME || 'Bilal Azhar' }},
+
+            Your file "${{ steps.files.outputs.names }}" has been uploaded successfully.
+
+            Repository: ${{ github.repository }}
+            Commit message: ${{ github.event.head_commit.message }}
+            Link: ${{ github.event.head_commit.url }}
